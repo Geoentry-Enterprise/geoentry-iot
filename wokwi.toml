@@ -1,0 +1,13 @@
+[wokwi]
+version = 1
+# Si compilas con Arduino CLI o el IDE de Arduino (Exportar Binario Compilado), 
+# asegúrate de que la ruta apunte al .bin generado.
+# Ejemplo genérico: firmware = 'build/sketch.ino.bin'
+# Si estás usando PlatformIO, sería: firmware = '.pio/build/esp32dev/firmware.bin'
+firmware = '.pio/build/esp32dev/firmware.bin'
+elf = '.pio/build/esp32dev/firmware.elf'
+
+# Habilitar el Private IoT Gateway de Wokwi para que el ESP32 tenga WiFi y 
+# pueda conectarse al Edge API que tienes corriendo en el puerto 5000.
+# (Recuerda que en tu código del ESP32 debes usar la IP de tu PC, ej. 192.168.18.59, 
+# en lugar de 'localhost', ya que localhost sería el propio ESP32).

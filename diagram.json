@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "author": "GeoEntry-TechProtection",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": -14.5, "left": -72.2, "attrs": {} },
+    {
+      "type": "wokwi-led",
+      "id": "led_proximity",
+      "top": -150,
+      "left": 150,
+      "attrs": { "color": "red" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_status",
+      "top": -150,
+      "left": 250,
+      "attrs": { "color": "green" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_wifi",
+      "top": -150,
+      "left": 350,
+      "attrs": { "color": "blue" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_lock",
+      "top": -150,
+      "left": 50,
+      "attrs": { "color": "yellow" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": -83,
+      "left": 171.95,
+      "rotate": 270,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": -72,
+      "left": 277.85,
+      "rotate": 270,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r3",
+      "top": -53.65,
+      "left": 384,
+      "rotate": 270,
+      "attrs": { "value": "220" }
+    },
+    { "type": "wokwi-gnd", "id": "gnd1", "top": -86.4, "left": 153, "attrs": {} },
+    { "type": "wokwi-gnd", "id": "gnd3", "top": -67.2, "left": 258.6, "attrs": {} },
+    { "type": "wokwi-gnd", "id": "gnd4", "top": -67.2, "left": 354.6, "attrs": {} },
+    {
+      "type": "wokwi-resistor",
+      "id": "r4",
+      "top": -83,
+      "left": 71.95,
+      "rotate": 270,
+      "attrs": { "value": "220" }
+    },
+    { "type": "wokwi-gnd", "id": "gnd5", "top": -86.4, "left": 53, "attrs": {} }
+  ],
+  "connections": [
+    [ "esp:TX0", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX0", "$serialMonitor:TX", "", [] ],
+    [ "esp:D2", "r1:1", "green", [ "h38.1", "v-154.3", "h82.8" ] ],
+    [ "r1:2", "led_proximity:A", "green", [ "v0" ] ],
+    [ "esp:D4", "r2:1", "orange", [ "h57.3", "v-95.9", "h163.6" ] ],
+    [ "r2:2", "led_status:A", "orange", [ "v0" ] ],
+    [ "esp:D5", "r3:1", "blue", [ "h95.7", "v-38.4", "h225.2" ] ],
+    [ "r3:2", "led_wifi:A", "blue", [ "v0" ] ],
+    [ "gnd1:GND", "led_proximity:C", "black", [ "v0" ] ],
+    [ "gnd3:GND", "led_status:C", "black", [ "v0" ] ],
+    [ "gnd4:GND", "led_wifi:C", "black", [ "v0" ] ],
+    [ "esp:D12", "r4:1", "yellow", [ "h-20", "v-80" ] ],
+    [ "r4:2", "led_lock:A", "yellow", [ "v0" ] ],
+    [ "gnd5:GND", "led_lock:C", "black", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}
