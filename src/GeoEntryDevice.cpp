@@ -1,4 +1,7 @@
 #include "GeoEntryDevice.h"
+#include "RootCA.h"
+#include <esp_system.h>
+#include <time.h>
 
 GeoEntryDevice::GeoEntryDevice(const String& wifiSSID, const String& wifiPassword, 
                                const String& apiURL, const String& deviceID, const String& userID)
@@ -161,7 +164,7 @@ void GeoEntryDevice::checkProximityEvents() {
     HTTPClient http;
     String url = serverURL + "proximity-events/device/" + deviceId + "?limit=5";
     
-    http.begin(url.c_str());
+    beginRequest(http, url);
     http.addHeader("Content-Type", "application/json");
     
     Serial.println("Consultando: " + url);
@@ -299,9 +302,9 @@ void GeoEntryDevice::checkSensorStates() {
     }
     
     HTTPClient http;
-    String url = "https://geoentry-edge-production.up.railway.app/sensors/user/" + userId;
+    String url = rootURL() + "sensors/user/" + userId;
     
-    http.begin(url.c_str());
+    beginRequest(http, url);
     http.addHeader("Content-Type", "application/json");
     
     Serial.println("Consultando sensores: " + url);
@@ -533,9 +536,9 @@ void GeoEntryDevice::turnOnAllSensorsOnEnter() {
     Serial.println("🏠 USUARIO ENTRÓ - Encendiendo todos los sensores automáticamente...");
     
     HTTPClient http;
-    String url = "https://geoentry-edge-production.up.railway.app/sensors/user/" + userId;
+    String url = rootURL() + "sensors/user/" + userId;
     
-    http.begin(url.c_str());
+    beginRequest(http, url);
     http.addHeader("Content-Type", "application/json");
     
     Serial.println("📋 Consultando sensores del usuario: " + url);
@@ -613,9 +616,9 @@ void GeoEntryDevice::turnOffAllSensorsOnExit() {
     Serial.println("🚨 USUARIO SALIÓ - Apagando todos los sensores automáticamente...");
     
     HTTPClient http;
-    String url = "https://geoentry-edge-production.up.railway.app/sensors/user/" + userId;
+    String url = rootURL() + "sensors/user/" + userId;
     
-    http.begin(url.c_str());
+    beginRequest(http, url);
     http.addHeader("Content-Type", "application/json");
     
     int httpResponseCode = http.GET();
@@ -696,9 +699,9 @@ void GeoEntryDevice::turnOnSensor(String sensorId, String sensorType) {
     Serial.println("🔌 Encendiendo sensor: " + sensorType + " (ID: " + sensorId + ")");
     
     HTTPClient http;
-    String url = "https://geoentry-edge-production.up.railway.app/sensors/" + sensorId + "/status";
+    String url = rootURL() + "sensors/" + sensorId + "/status";
     
-    http.begin(url.c_str());
+    beginRequest(http, url);
     http.addHeader("Content-Type", "application/json");
     
     // Body para encender sensor
@@ -720,9 +723,9 @@ void GeoEntryDevice::turnOffSensor(String sensorId, String sensorType) {
     Serial.println("🔌 Apagando sensor: " + sensorType + " (ID: " + sensorId + ")");
     
     HTTPClient http;
-    String url = "https://geoentry-edge-production.up.railway.app/sensors/" + sensorId + "/status";
+    String url = rootURL() + "sensors/" + sensorId + "/status";
     
-    http.begin(url.c_str());
+    beginRequest(http, url);
     http.addHeader("Content-Type", "application/json");
     
     // Body para apagar sensor
@@ -760,6 +763,7 @@ void GeoEntryDevice::loadPreferences() {
         password = preferences.getString("password", "");
         userId = preferences.getString("userId", "");
         deviceId = preferences.getString("deviceId", "");
+        apiKey = preferences.getString("apiKey", "");
         
         if (deviceId.isEmpty()) {
             deviceId = getMacAddress();
@@ -791,7 +795,10 @@ void GeoEntryDevice::startProvisioningAP() {
     Serial.println("Iniciando Access Point: " + apSSID);
     
     WiFi.mode(WIFI_AP);
-    WiFi.softAP(apSSID.c_str());
+    String setupPassword = getOrCreateSetupPassword();
+    WiFi.softAP(apSSID.c_str(), setupPassword.c_str());
+    Serial.println("Red de configuración: " + apSSID);
+    Serial.println("Contraseña de configuración: " + setupPassword);
     
     Serial.print("IP del AP: ");
     Serial.println(WiFi.softAPIP());
@@ -805,7 +812,6 @@ void GeoEntryDevice::startProvisioningAP() {
 
 void GeoEntryDevice::setupProvisioningEndpoints() {
     server.on("/api/provision", HTTP_POST, [this]() {
-        server.sendHeader("Access-Control-Allow-Origin", "*");
         
         if (server.hasArg("plain") == false) {
             server.send(400, "application/json", "{\"error\":\"Body is required\"}");
@@ -825,12 +831,18 @@ void GeoEntryDevice::setupProvisioningEndpoints() {
         String newPassword = doc["password"] | "";
         String newUserId = doc["userId"] | "";
         String newDeviceId = doc["deviceId"] | "";
+        String newApiKey = doc["apiKey"] | "";
         
         if (newSsid.isEmpty() || newUserId.isEmpty()) {
             server.send(400, "application/json", "{\"error\":\"SSID and UserID are required\"}");
             return;
         }
         
+        if (newApiKey.length() < 20) {
+            server.send(400, "application/json", "{\"error\":\"apiKey is required\"}");
+            return;
+        }
+
         if (newDeviceId.isEmpty()) {
             newDeviceId = getMacAddress();
         }
@@ -840,6 +852,7 @@ void GeoEntryDevice::setupProvisioningEndpoints() {
         preferences.putString("password", newPassword);
         preferences.putString("userId", newUserId);
         preferences.putString("deviceId", newDeviceId);
+        preferences.putString("apiKey", newApiKey);
         preferences.putBool("provisioned", true);
         preferences.end();
         
@@ -850,15 +863,8 @@ void GeoEntryDevice::setupProvisioningEndpoints() {
         ESP.restart();
     });
     
-    server.on("/api/provision", HTTP_OPTIONS, [this]() {
-        server.sendHeader("Access-Control-Allow-Origin", "*");
-        server.sendHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-        server.sendHeader("Access-Control-Allow-Headers", "Content-Type");
-        server.send(204);
-    });
     
     server.onNotFound([this]() {
-        server.sendHeader("Access-Control-Allow-Origin", "*");
         server.send(404, "text/plain", "Not Found");
     });
 }
@@ -867,7 +873,8 @@ void GeoEntryDevice::handleProvisioning() {
     server.handleClient();
 }
 
-void GeoEntryDevice::forceProvisioning(const String& wifiSSID, const String& wifiPassword, const String& apiURL, const String& deviceID, const String& userID) {
+void GeoEntryDevice::forceProvisioning(const String& wifiSSID, const String& wifiPassword, const String& apiURL, const String& deviceID, const String& userID, const String& apiKeyValue) {
+    this->apiKey = apiKeyValue;
     this->ssid = wifiSSID;
     this->password = wifiPassword;
     this->serverURL = apiURL;
@@ -880,9 +887,70 @@ void GeoEntryDevice::forceProvisioning(const String& wifiSSID, const String& wif
     preferences.putString("password", password);
     preferences.putString("userId", userId);
     preferences.putString("deviceId", deviceId);
+    preferences.putString("apiKey", apiKey);
     preferences.putBool("provisioned", true);
     preferences.end();
     
     Serial.println("\n[!] BYPASS: Credenciales inyectadas forzosamente en memoria y en las variables de clase.");
+}
+
+// ---------------------------------------------------------------------------
+// Seguridad de red
+// ---------------------------------------------------------------------------
+
+// URL del edge sin el prefijo /api/v1/ (los endpoints de sensores cuelgan de la raiz)
+String GeoEntryDevice::rootURL() const {
+    String root = serverURL;
+    if (root.endsWith("api/v1/")) {
+        root.remove(root.length() - 7);
+    }
+    if (!root.endsWith("/")) {
+        root += "/";
+    }
+    return root;
+}
+
+// Para validar el certificado TLS el reloj debe estar en hora (NTP)
+void GeoEntryDevice::ensureClock() {
+    if (time(nullptr) > 1700000000) {
+        return;
+    }
+    configTime(0, 0, "pool.ntp.org", "time.google.com");
+    for (int i = 0; i < 20 && time(nullptr) <= 1700000000; i++) {
+        delay(500);
+    }
+}
+
+// Prepara una peticion HTTPS autenticada con las credenciales del dispositivo
+void GeoEntryDevice::beginRequest(HTTPClient& http, const String& url) {
+#if USE_WOKWI_SIMULATOR
+    // SOLO simulador: Wokwi no garantiza reloj ni cadena de confianza. Nunca en hardware real.
+    secureClient.setInsecure();
+#else
+    ensureClock();
+    secureClient.setCACert(ISRG_ROOT_X1);
+#endif
+    http.setTimeout(8000);
+    http.begin(secureClient, url);
+    http.addHeader("Content-Type", "application/json");
+    http.addHeader("X-Device-ID", deviceId);
+    http.addHeader("X-API-Key", apiKey);
+}
+
+// Contrasena WPA2 del punto de acceso de configuracion: aleatoria, generada una vez y
+// guardada en memoria. Solo se muestra por el monitor serie del propio dispositivo.
+String GeoEntryDevice::getOrCreateSetupPassword() {
+    preferences.begin("geoentry", false);
+    String pw = preferences.getString("setupPw", "");
+    if (pw.length() < 8) {
+        const char alphabet[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        pw = "";
+        for (int i = 0; i < 10; i++) {
+            pw += alphabet[esp_random() % (sizeof(alphabet) - 1)];
+        }
+        preferences.putString("setupPw", pw);
+    }
+    preferences.end();
+    return pw;
 }
 
