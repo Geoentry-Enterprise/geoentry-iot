@@ -29,4 +29,4 @@ jobs:
           key: pio-${{ hashFiles('platformio.ini') }}
       - run: pip install platformio
       - name: Compilar firmware ESP32
-        run: pio run
+        run: pio run   # compila los dos entornos (esp32dev y wokwi)
