@@ -1,5 +1,7 @@
 # GeoEntry IoT Device - Sistema de Monitoreo de Proximidad y Sensores Inteligentes
 
+> **Importante:** el firmware ahora autentica cada petición con una API key por dispositivo, verifica TLS en hardware real y protege el punto de acceso de configuración con contraseña. Mira **[SEGURIDAD.md](SEGURIDAD.md)** para los entornos `esp32dev`/`wokwi` y el flujo de aprovisionamiento; algunas secciones de abajo describen el comportamiento anterior.
+
 Este proyecto implementa un sistema de monitoreo de eventos de proximidad y control de sensores inteligentes para GeoEntry usando el framework **ModestIoT** en un ESP32. El dispositivo consulta el Edge API de GeoEntry para detectar cuando un usuario entra o sale de casa y también monitorea el estado de dispositivos inteligentes del hogar, representando la información mediante patrones de LEDs.
 
 ## Características Principales
