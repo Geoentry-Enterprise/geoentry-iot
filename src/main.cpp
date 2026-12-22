@@ -1,8 +1,16 @@
 #include <Arduino.h>
 #include <Preferences.h>
 
-// Cambia a 0 cuando vayas a probar en un ESP32 real
-#define USE_WOKWI_SIMULATOR 1
+// USE_WOKWI_SIMULATOR y GEOENTRY_API_URL se definen en Config.h / platformio.ini (entorno "wokwi" vs "esp32dev")
+#include "Config.h"
+
+// Credenciales del simulador: copia secrets.example.h a secrets.h (no se versiona)
+#if __has_include("secrets.h")
+#include "secrets.h"
+#endif
+#ifndef WOKWI_API_KEY
+#define WOKWI_API_KEY ""
+#endif
 
 /*
  * Ejemplo de uso del GeoEntry Device con Sensores Inteligentes
@@ -43,7 +51,7 @@
 // Configuración de red y API
 const String WIFI_SSID = "Wokwi-GUEST";
 const String WIFI_PASSWORD = "";
-const String API_URL = "https://geoentry-edge-production.up.railway.app/api/v1/";
+const String API_URL = GEOENTRY_API_URL;
 
 // IDs únicos para cada dispositivo (ahora vacíos, se cargan dinámicamente)
 const String DEVICE_ID = "";
@@ -66,7 +74,8 @@ void setup() {
         "", 
         API_URL, 
         "7b4cdbcd-2bf0-4047-9355-05e33babf2c9", 
-        "dd380cd7-852b-4855-9c68-c45f71b62521"
+        "dd380cd7-852b-4855-9c68-c45f71b62521",
+        WOKWI_API_KEY
     );
 #endif
 

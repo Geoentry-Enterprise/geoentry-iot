@@ -5,6 +5,8 @@
 #include "Led.h"
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+#include "Config.h"
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include <WebServer.h>
@@ -23,8 +25,10 @@ private:
     String serverURL;
     String deviceId;
     String userId;  // ID del usuario para consultar sensores
+    String apiKey;  // API key del dispositivo (emitida por el REST, enviada al aprovisionar)
     
     Preferences preferences;
+    WiFiClientSecure secureClient;
     WebServer server;
     bool isProvisioned;
     
@@ -68,6 +72,10 @@ private:
     String getPatternDescription(int pattern, String sensor1, String sensor2);
     
     void loadPreferences();
+    void beginRequest(HTTPClient& http, const String& url);
+    String rootURL() const;
+    String getOrCreateSetupPassword();
+    void ensureClock();
     void startProvisioningAP();
     void setupProvisioningEndpoints();
     void handleProvisioning();
@@ -77,9 +85,9 @@ public:
     GeoEntryDevice(
         const String& wifiSSID = "Wokwi-GUEST",
         const String& wifiPassword = "",
-        const String& apiURL = "https://geoentry-edge-production.up.railway.app/api/v1/",
-        const String& deviceID = "7b4cdbcd-2bf0-4047-9355-05e33babf2c9",
-        const String& userID = "dd380cd7-852b-4855-9c68-c45f71b62521"
+        const String& apiURL = GEOENTRY_API_URL,
+        const String& deviceID = "",
+        const String& userID = ""
     );
     
     ~GeoEntryDevice();
@@ -87,7 +95,7 @@ public:
     void on(Event event) override;
     void handle(Command command) override;
     
-    void forceProvisioning(const String& wifiSSID, const String& wifiPassword, const String& apiURL, const String& deviceID, const String& userID);
+    void forceProvisioning(const String& wifiSSID, const String& wifiPassword, const String& apiURL, const String& deviceID, const String& userID, const String& apiKeyValue = "");
     
     void init();
     void loop();
